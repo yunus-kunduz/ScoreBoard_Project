@@ -61,6 +61,11 @@ volatile uint32_t match_period = 1;
 volatile uint8_t anim_request_start = 0;
 volatile uint8_t anim_request_end = 0;
 
+// Kesme içinde bloklayan işlem yapmamak için ana döngüye devredilen istekler
+volatile uint8_t goal_sound_request = 0;
+volatile uint8_t score_beep_request = 0;
+volatile uint8_t iot_send_request = 0;
+
 volatile uint32_t ldr_value = 0;     // Işık seviyesi (0-4095 arası)
 uint8_t gelen_veri; // Bilgisayardan gelen harf burada duracak
 
@@ -253,6 +258,23 @@ int main(void)
           Play_LED_Sequence();
           Play_Referee_Whistle();
           anim_request_end=0;
+      }
+
+      // EXTI/timer kesmelerinden gelen bloklayan işleri ana döngüde yap
+      if (goal_sound_request == 1)
+      {
+          goal_sound_request = 0;
+          Play_Goal_Sound();
+      }
+      if (score_beep_request == 1)
+      {
+          score_beep_request = 0;
+          Play_Tone(300, 200);
+      }
+      if (iot_send_request == 1)
+      {
+          iot_send_request = 0;
+          Send_Data_To_IoT();
       }
 
       if (is_match_finished == 1) // maç bittiyse
@@ -610,17 +632,17 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin) // kullanıcı butonlara 
        if(is_match_running == 1)
        {
           score[current_team]++;
-          Play_Goal_Sound();
+          goal_sound_request = 1; // Ses ana döngüde çalınacak
        }
        else
        {
           if(score[current_team] > 0) // gol iptali durumunda iptal mesajı buzzer çaldırır
           {
               score[current_team]--;
-              Play_Tone(300, 200);
+              score_beep_request = 1;
           }
        }
-       Send_Data_To_IoT();
+       iot_send_request = 1;
     }
 
 }
@@ -640,14 +662,14 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) // kronometreyi işl
           is_match_running = 0;
           match_period = 2;
           anim_request_end = 1;
-          Send_Data_To_IoT();
+          iot_send_request = 1; // UART transferi ana döngüde
       }
       else if (minutes >= 2) // 2. yarı başlangıcı
       {
         is_match_running = 0;
         is_match_finished = 1;
         anim_request_end = 1;
-        Send_Data_To_IoT();
+        iot_send_request = 1; // UART transferi ana döngüde
       }
     }
   }
