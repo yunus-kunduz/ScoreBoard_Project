@@ -250,30 +250,42 @@ int main(void)
     /* USER CODE BEGIN 3 */
       if (anim_request_start ==1) // animasyon (yarı) başladığında ledleri yakmaya başla
       {
+          __disable_irq();
+          anim_request_start = 0;
+          __enable_irq();
           Play_LED_Sequence();
-          anim_request_start=0;
       }
       if (anim_request_end ==1) // animasyon (yarı) bittiğinde ledleri yakmaya başla +buzzer
       {
+          __disable_irq();
+          anim_request_end = 0;
+          __enable_irq();
           Play_LED_Sequence();
           Play_Referee_Whistle();
-          anim_request_end=0;
       }
 
-      // EXTI/timer kesmelerinden gelen bloklayan işleri ana döngüde yap
+      // EXTI/timer kesmelerinden gelen bloklayan işleri ana döngüde yap.
+      // Bayrağı temizlerken kesmeyi kapat; aksi halde araya giren yeni
+      // istek kaybolabilir.
       if (goal_sound_request == 1)
       {
+          __disable_irq();
           goal_sound_request = 0;
+          __enable_irq();
           Play_Goal_Sound();
       }
       if (score_beep_request == 1)
       {
+          __disable_irq();
           score_beep_request = 0;
+          __enable_irq();
           Play_Tone(300, 200);
       }
       if (iot_send_request == 1)
       {
+          __disable_irq();
           iot_send_request = 0;
+          __enable_irq();
           Send_Data_To_IoT();
       }
 
